@@ -1,5 +1,7 @@
 name: APK ve AAB olustur
 on:
+  push:
+    paths: ["*.zip"]
   workflow_dispatch:
     inputs:
       version_code: { description: "Surum kodu (Play Console'daki son koddan buyuk)", required: true, default: "100" }
@@ -12,7 +14,12 @@ jobs:
       VERSION_NAME: ${{ inputs.version_name }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir proje && unzip -q nobet-android.zip -d proje
+        with: { fetch-depth: 0 }
+      - name: En yeni zip
+        run: |
+          Z=$(for f in nobet-android*.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -1 | cut -d' ' -f2-)
+          echo "Kullanilan: $Z"
+          mkdir proje && unzip -q "$Z" -d proje
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
