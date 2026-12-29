@@ -1,0 +1,37 @@
+name: APK ve AAB olustur
+on:
+  workflow_dispatch:
+    inputs:
+      version_code: { description: "Surum kodu (Play Console'daki son koddan buyuk)", required: true, default: "100" }
+      version_name: { description: "Surum adi", required: true, default: "2.0" }
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ inputs.version_code }}
+      VERSION_NAME: ${{ inputs.version_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir proje && unzip -q nobet-android.zip -d proje
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Deneme APK
+        working-directory: proje
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: deneme-APK, path: proje/app/build/outputs/apk/debug/*.apk }
+      - name: Play Console AAB
+        working-directory: proje
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::warning::Yukleme anahtari eklenmedi, AAB olusturulmadi."; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/anahtar.jks"
+          KEYSTORE_FILE="$RUNNER_TEMP/anahtar.jks" gradle bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: PlayConsole-AAB, path: proje/app/build/outputs/bundle/release/*.aab, if-no-files-found: ignore }
